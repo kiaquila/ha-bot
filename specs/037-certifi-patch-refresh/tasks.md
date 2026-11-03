@@ -27,3 +27,5 @@
 ### Known Issues
 
 - The original Dependabot head failed `guard` because `requirements.txt` is protected and the PR had no complete feature-memory folder.
+- The first Codex review requested the missing feature memory and questioned assisted-commit attribution. The feature memory is now present, the Codex-assisted commit has the required trailer, both review threads are resolved, and the follow-up review reported no new issues.
+- The first post-fix AI Review gate remained pending because its structured state retained the resolved historical findings; this review follow-up records their resolution for a fresh final-head review.
