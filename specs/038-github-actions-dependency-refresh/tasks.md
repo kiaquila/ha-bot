@@ -28,3 +28,5 @@
 
 - The original Dependabot head failed `guard` because the production workflow is protected and the PR had no complete feature-memory folder.
 - After PR #38 merged, this branch was synchronized with `origin/main` before final validation.
+- The first Codex review requested the missing feature memory and cited a commit that is not present in this PR. The feature memory is now present, both Codex-assisted commits have the required trailer, both review threads are resolved, and the follow-up review reported no new issues.
+- The first post-fix AI Review state retained the resolved historical findings; this review follow-up records their resolution for a fresh final-head review.
