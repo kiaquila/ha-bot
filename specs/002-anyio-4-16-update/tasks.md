@@ -26,6 +26,8 @@
 ### Decisions
 
 - Keep the change dependency-only and document it in a dedicated feature folder.
+- Resolve the original Codex feature-memory finding with this folder.
+- Keep the required AI co-author trailer on the Codex-assisted commit; the dependency commit remains attributed to Dependabot.
 
 ### Known Issues
 
