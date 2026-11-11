@@ -1082,7 +1082,7 @@ export function verdictTime(comment, result, headSha = null, config = {}) {
   const legacyContent = withoutCodexFooter(withoutCodexTaskLink(String(comment?.body || "").trim()));
   // Only the same closed static presentation may retain its original clock.
   const legacyPositive = legacyContent !== null && isKnownCodexCleanVerdict(legacyContent);
-  return result === "pass" && String(comment?.body || "").trim().startsWith(summaryMarker)
+  return ["pass", "resolved_findings"].includes(result) && String(comment?.body || "").trim().startsWith(summaryMarker)
     ? codeCompletionTime(comment) : result === "pass" || legacyPositive ? comment?.created_at : comment?.updated_at || comment?.created_at;
 }
 
@@ -1239,7 +1239,7 @@ export function classifyCodexSummaryComment(comment, headSha, requestMarker = nu
     const normalizedDetails = result === null ? normalizeCodexDetailsSummary(body) : null;
     if (normalizedDetails) result = parseCodexDetailsSummary(body, headSha, requestMarker);
     const parsedComment = normalizedDetails ? { ...comment, body: normalizedDetails } : comment;
-    if (result === "pass" || result === "neutral") {
+    if (["pass", "neutral", "resolved_findings"].includes(result)) {
       const security = typedCodexState(parsedComment)?.security_review;
       // A carried companion may predate this comment, but its closed status
       // must still have a matching finite timestamp no later than observation.
@@ -1247,7 +1247,7 @@ export function classifyCodexSummaryComment(comment, headSha, requestMarker = nu
           { ...parsedComment, created_at: "1970-01-01T00:00:00Z", updated_at: comment.updated_at || comment.created_at }, "security_review", headSha))) result = null;
     }
     if (result === null && containsBlockingSeverity(body, "codex")) return "fail";
-    return result === "pass" && !codeCompletionTime(parsedComment) ? null : result;
+    return ["pass", "resolved_findings"].includes(result) && !codeCompletionTime(parsedComment) ? null : result;
   }
 
   const receipt = body.startsWith(receiptMarker);
@@ -1323,7 +1323,7 @@ function hasUnpairedNullLifecycle(comments, headSha, requestMarker, config) {
 export function latestCodexCommentResult(comments, headSha, requestMarker, config = {}) {
   const requestedAt = Date.parse(requestMarker?.sourceCommentCreatedAt || requestMarker?.requestedAt || "");
   const isResolvedTypedFinding = (comment) => {
-    if (classifyCodexSummaryComment(comment, headSha, requestMarker, config) === "resolved_findings") return false;
+    if (normalizeCodexDetailsSummary(String(comment?.body || "").trim())) return false;
     const state = typedCodexState(comment);
     return state && !hasIndependentSecurityWarning(comment, headSha) && validFindingCompanions(comment, state, headSha, config, true) &&
       Object.values(state).some((review) => review.commit_sha === headSha &&
