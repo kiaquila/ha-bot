@@ -10,12 +10,15 @@
 - [x] T003 Pin `anyio` to 4.16.0 in `requirements.txt`.
 - [x] T004 Add complete feature memory for the dependency update.
 - [x] T005 Keep application source unchanged.
+- [x] T006 Normalize the exact trusted Codex `<details>` summary format.
+- [x] T007 Require immutable exact-head receipt corroboration for resolved findings.
+- [x] T008 Add accepted and blocked regression cases for the new summary format.
 
 ## Verification
 
-- [x] T006 Run local `pnpm run preflight`.
-- [ ] T007 Confirm required GitHub checks pass on the final head.
-- [ ] T008 Confirm final-head Codex Review passes with no unresolved threads.
+- [x] T009 Run local `pnpm run preflight` after the review-gate change.
+- [ ] T010 Confirm required GitHub checks pass on the final head.
+- [ ] T011 Confirm final-head Codex Review passes with no unresolved threads.
 
 ## Process Memory
 
@@ -28,7 +31,8 @@
 - Keep the change dependency-only and document it in a dedicated feature folder.
 - Resolve the original Codex feature-memory finding with this folder.
 - Keep the required AI co-author trailer on the Codex-assisted commit; the dependency commit remains attributed to Dependabot.
+- Accept resolved historical findings only when the trusted bot supplies an immutable exact-head receipt and GitHub reports no unresolved Codex threads.
 
 ### Known Issues
 
-- None known before final CI and review complete.
+- The existing trusted parser did not recognize Codex's new outer `<details>` summary presentation; regression coverage now pins that exact format.
