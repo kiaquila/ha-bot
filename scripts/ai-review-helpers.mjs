@@ -1429,7 +1429,8 @@ export function isAcceptableClaudeComment(comment, headSha, config = {}) {
 
 function typedCodexState(comment) {
   if (hasIndentedCodexEnvelope(comment?.body)) return null;
-  const body = String(comment?.body || "").trim().replace(/<!--(?! codex-)[\s\S]*?-->/gi, "").trim();
+  const original = String(comment?.body || "").trim();
+  const body = (normalizeCodexDetailsSummary(original) || original).replace(/<!--(?! codex-)[\s\S]*?-->/gi, "").trim();
   const match = body.match(/^<!-- codex-pull-request-review-summary -->\s*<!-- codex-review-state:v1 (.*?) -->\s*## Codex Review Summary(?:\n|$)/s);
   if (!match || codexProtocolMarkerCount(body) !== 2) return null;
   let state;
@@ -1459,17 +1460,20 @@ export function hasIndependentSecurityWarning(comment, headSha) {
 
 function leadingNegativeState(comment) {
   if (hasIndentedCodexEnvelope(comment?.body)) return null;
-  const body = String(comment?.body || "").trim().replace(/<!--(?! codex-)[\s\S]*?-->/gi, "").trim();
+  const original = String(comment?.body || "").trim();
+  const body = (normalizeCodexDetailsSummary(original) || original).replace(/<!--(?! codex-)[\s\S]*?-->/gi, "").trim();
   const match = body.match(/^<!-- codex-pull-request-review-summary -->\s*<!-- codex-review-state:v1 .*? -->\s*## Codex Review Summary[ \t]*(?:\r?\n|$)/s);
   return match ? typedCodexState({ ...comment, body: match[0] }) : null;
 }
 
 export function hasUnclearedStructuredFindings(comments, headSha, requestMarker, config = {}) {
   const evidence = comments.filter((comment) => isTrustedReviewLogin(comment.user?.login, "codex", config))
-    .map((comment) => ({ comment, state: leadingNegativeState(comment) })).filter((entry) => entry.state);
-  return evidence.some(({ comment, state }) => ["code_review", "security_review"].some((kind) => {
+    .map((comment) => ({ comment, details: Boolean(normalizeCodexDetailsSummary(String(comment.body || "").trim())), state: leadingNegativeState(comment) }))
+    .filter((entry) => entry.state);
+  return evidence.some(({ comment, details, state }) => ["code_review", "security_review"].some((kind) => {
     const review = state[kind];
-    if (review.commit_sha !== headSha || !(review.has_any_findings || review.has_unresolved_findings)) return false;
+    const hasPersistentFinding = details ? review.has_unresolved_findings === true : review.has_any_findings || review.has_unresolved_findings;
+    if (review.commit_sha !== headSha || !hasPersistentFinding) return false;
     const sectionTime = negativeSectionTime(comment, state, kind, headSha, config);
     const findingTime = Number.isFinite(sectionTime) ? sectionTime : Math.floor(Date.parse(codexCommentTime(comment) || "") / 1000);
     return !evidence.some((clean) => {
