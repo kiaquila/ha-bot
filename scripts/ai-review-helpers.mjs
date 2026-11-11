@@ -1323,6 +1323,7 @@ function hasUnpairedNullLifecycle(comments, headSha, requestMarker, config) {
 export function latestCodexCommentResult(comments, headSha, requestMarker, config = {}) {
   const requestedAt = Date.parse(requestMarker?.sourceCommentCreatedAt || requestMarker?.requestedAt || "");
   const isResolvedTypedFinding = (comment) => {
+    if (classifyCodexSummaryComment(comment, headSha, requestMarker, config) === "resolved_findings") return false;
     const state = typedCodexState(comment);
     return state && !hasIndependentSecurityWarning(comment, headSha) && validFindingCompanions(comment, state, headSha, config, true) &&
       Object.values(state).some((review) => review.commit_sha === headSha &&

@@ -15,12 +15,14 @@
 - [x] T008 Add accepted and blocked regression cases for the new summary format.
 - [x] T009 Normalize the details envelope in persistent code and security finding readers.
 - [x] T010 Preserve unresolved security findings across newer code-only summaries.
+- [x] T011 Keep resolved details summaries eligible for receipt corroboration.
+- [x] T012 Block a SHA-less legacy pass followed by an uncorroborated resolved summary.
 
 ## Verification
 
-- [x] T011 Run local `pnpm run preflight` after the review finding fix.
-- [ ] T012 Confirm required GitHub checks pass on the final head.
-- [ ] T013 Confirm final-head Codex Review passes with no unresolved threads.
+- [x] T013 Run local `pnpm run preflight` after the receipt-corroboration fix.
+- [ ] T014 Confirm required GitHub checks pass on the final head.
+- [ ] T015 Confirm final-head Codex Review passes with no unresolved threads.
 
 ## Process Memory
 
@@ -40,3 +42,4 @@
 
 - The existing trusted parser did not recognize Codex's new outer `<details>` summary presentation; regression coverage now pins that exact format.
 - The first implementation normalized only the current classifier; Codex review identified and regression-tested the persistent security-state gap.
+- The persistent-finding fix initially discarded resolved details before receipt corroboration; candidate selection now preserves that gate check.
