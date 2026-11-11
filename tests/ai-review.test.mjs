@@ -18,6 +18,12 @@ function summary(code = {}, security = {}) {
     security_review: { commit_sha: null, has_any_findings: null, has_unresolved_findings: null, status: null, ...security }
   }) + ' -->\n\n## Codex Review Summary\n\n| Review | Status | Commit | Review trigger |\n| 📝 **Code Review** | ✅ **Completed** <relative-time datetime="2026-10-15T10:01:00Z">2026-10-15T10:01:00Z</relative-time> | `2667f79` | Manual request |';
 }
+function detailsSummary(code = {}, security = {}) {
+  const footer = observed.summary.slice(observed.summary.indexOf('<details>'));
+  return summary(code, security)
+    .replace('## Codex Review Summary', '<details>\n<summary><strong>Codex Review Summary</strong>: ✅ Completed</summary>') +
+    `\n\n${footer}\n\n</details>`;
+}
 test('observed receipt, legacy and informational footer pass', () => {
   assert.equal(accepts(comment(observed.summary, { updated_at: "2026-10-15T21:49:23Z" }), sha, marker), true);
   for (const body of [legacy, receipt, receipt.replace(':rocket:', 'Keep it up!'), legacy + '\n' + observed.receipt.slice(observed.receipt.indexOf('<details>'))]) assert.equal(accepts(comment(body), sha, marker), true);
@@ -35,6 +41,17 @@ test('structured summary requires exact schema, full SHA, explicit verdict, comp
   for (const body of [summary().replace('"has_any_findings":false', '"has_any_findings":true,"has_any_findings":false'), summary().replace('"code_review":', '"other":'), summary().replace('"completed"', 'completed'), summary() + '\n<!-- codex-review-state:v1 {} -->', summary().replace('**Completed**', '**Running**'), summary().replace('`2667f79`', '`aaaaaaa`'), summary() + '\n[P1] Defect', summary() + '\n| Unexpected | Found major issues |', summary() + '\nFound unresolved issues.', summary().replace('**Completed**', '**Completed** Failed'), summary() + '\n<!-- codex-review-receipt:v1 -->']) assert.equal(accepts(comment(body), sha, marker), false, body);
   assert.equal(accepts(comment(summary({}, { has_any_findings: 'false' })), sha, marker), false);
   assert.equal(accepts(comment(summary({}, { commit_sha: [sha], has_any_findings: false, has_unresolved_findings: false, status: 'completed' })), sha, marker), false);
+});
+test('details summary accepts clean state and exposes resolved findings for gate corroboration', () => {
+  assert.equal(accepts(comment(detailsSummary()), sha, marker), true);
+  assert.equal(classifyReceipt(comment(detailsSummary({ has_any_findings: true })), sha, marker), 'resolved_findings');
+  assert.equal(accepts(comment(detailsSummary({ has_any_findings: true })), sha, marker), false);
+  assert.equal(accepts(comment(detailsSummary({ has_unresolved_findings: true })), sha, marker), false);
+  assert.equal(accepts(comment(detailsSummary().replace(': ✅ Completed', ': Running')), sha, marker), false);
+  assert.equal(classifyReceipt(comment(detailsSummary({ has_any_findings: true }).replaceAll(after, '2026-10-15T10:02:00Z'), { updated_at: after }), sha, marker), null);
+  const security = { commit_sha: sha, has_any_findings: false, has_unresolved_findings: false, status: 'completed' };
+  const missingSecurityClock = detailsSummary({ has_any_findings: true }, security).replace('\n\n<details> <summary>', '\n| 🔒 **Security Review** | ✅ **Completed** | `2667f79` | Manual request |\n\n<details> <summary>');
+  assert.equal(classifyReceipt(comment(missingSecurityClock), sha, marker), null);
 });
 test('edited summary uses updated_at; newer negative/unfinished result overrides previous clean receipt', () => {
   const old = comment(receipt, { created_at: before });
@@ -106,10 +123,12 @@ function gate(fixture = {}) {
   });
 }
 test('actual gate CLI accepts receipt, legacy, edited summary and formal review', () => {
-  for (const fixture of [{}, { body: legacy }, { body: summary(), edited: true }, { formal: true }, { formal: true, advisory: true }, { noSha: true }]) { const result = gate(fixture); assert.equal(result.status, 0, result.stderr + result.stdout); }
+  for (const fixture of [{}, { body: legacy }, { body: summary(), edited: true }, { body: receipt, comments: [{ id: 3, user: bot, created_at: after, updated_at: after, body: detailsSummary({ has_any_findings: true }) }] }, { formal: true }, { formal: true, advisory: true }, { noSha: true }]) { const result = gate(fixture); assert.equal(result.status, 0, result.stderr + result.stdout); }
 });
 test('actual gate blocks stale/missing SHA, findings before new request, unresolved P3 and races', () => {
-  for (const fixture of [{ body: receipt.replace('2667f79cd7', 'aaaaaaaaaa') }, { noMarker: true }, { body: receipt.split('\n\n**')[0] }, { unresolved: true }, { unresolvedGraphqlBot: true }, { previousFailure: true }, { headRace: true }, { timelineRace: true }, { body: summary({ status: 'in_progress' }) }, { body: summary({ has_any_findings: true }) }, { body: summary({}, { commit_sha: sha, has_any_findings: true, has_unresolved_findings: true, status: 'completed' }) }, { spoof: true }, { graphqlError: true }, { missingFormalSha: true, body: 'Completed' }]) { const result = gate(fixture); assert.equal(result.status, 1, JSON.stringify(fixture) + result.stdout); }
+  const unresolvedSecurity = detailsSummary({}, { commit_sha: sha, has_any_findings: true, has_unresolved_findings: true, status: 'completed' });
+  const cleanCodeOnly = detailsSummary();
+  for (const fixture of [{ body: receipt.replace('2667f79cd7', 'aaaaaaaaaa') }, { noMarker: true }, { body: receipt.split('\n\n**')[0] }, { unresolved: true }, { unresolvedGraphqlBot: true }, { previousFailure: true }, { headRace: true }, { timelineRace: true }, { body: summary({ status: 'in_progress' }) }, { body: summary({ has_any_findings: true }) }, { body: detailsSummary({ has_any_findings: true }) }, { body: detailsSummary({ has_unresolved_findings: true }) }, { noSha: true, comments: [{ id: 3, user: bot, created_at: after, updated_at: after, body: detailsSummary({ has_any_findings: true }) }] }, { body: receipt, editedReceipt: true, extraBodies: [detailsSummary({ has_any_findings: true })] }, { body: receipt, timelineRace: true, extraBodies: [detailsSummary({ has_any_findings: true })] }, { body: receipt, comments: [{ id: 3, user: bot, created_at: '2026-10-15T10:02:00Z', updated_at: '2026-10-15T10:02:00Z', body: unresolvedSecurity }, { id: 4, user: bot, created_at: '2026-10-15T10:03:00Z', updated_at: '2026-10-15T10:03:00Z', body: cleanCodeOnly }] }, { body: summary({}, { commit_sha: sha, has_any_findings: true, has_unresolved_findings: true, status: 'completed' }) }, { spoof: true }, { graphqlError: true }, { missingFormalSha: true, body: 'Completed' }]) { const result = gate(fixture); assert.equal(result.status, 1, JSON.stringify(fixture) + result.stdout); }
 });
 
 test('actual manual runtime selection pins dispatch, checkout and PR head; ordinary events use main', async () => {

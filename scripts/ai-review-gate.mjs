@@ -186,7 +186,18 @@ async function fetchEvidence() {
       isTrustedReviewLogin(review.user?.login, "codex", config)
     ).map((review) => Math.floor(Date.parse(review.submitted_at || "") / 1000) * 1000).filter(Number.isFinite));
     if (eligibleNativeResult === "pass" && latestReviewAt > latestCommentAt) return "pass";
-    if (commentResult === "resolved_findings") return eligibleNativeResult === "pass" ? "pass" : "pending";
+    if (commentResult === "resolved_findings") {
+      const hasExactHeadReceipt = comments.some((comment) =>
+        isAfterRequest(comment.created_at, requestMarker) &&
+        String(comment.body || "").trim().startsWith("<!-- codex-review-receipt:v1 -->") &&
+        Date.parse(comment.updated_at || comment.created_at || "") === Date.parse(comment.created_at || "") &&
+        classifyCodexSummaryComment(comment, headSha, requestMarker, config) === "pass"
+      );
+      if (eligibleNativeResult !== "pass" && !hasExactHeadReceipt) return "pending";
+      const timeline = await listPaginated(`/repos/${owner}/${repo}/issues/${prNumber}/timeline`);
+      const triggerAt = requestMarker.sourceCommentCreatedAt || requestMarker.requestedAt || requestMarker.commentCreatedAt;
+      return hasHeadUpdateBetweenTimestamps(timeline, triggerAt, new Date(latestCommentAt).toISOString()) ? "pending" : "pass";
+    }
     if (!commentResult) return eligibleNativeResult || "pending";
     if (commentResult !== "pass") return commentResult;
 
