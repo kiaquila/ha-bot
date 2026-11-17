@@ -27,3 +27,5 @@
 ### Known Issues
 
 - The original Dependabot head failed `guard` because the production workflow is protected and the PR had no complete feature-memory folder.
+- The first Codex review misattributed a commit outside this PR. The two PR commits were verified, the Codex-assisted commit includes the required trailer, and the review thread was resolved with that evidence.
+- The first post-resolution gate rerun remained pending because its structured summary still reflected the now-resolved thread; a new head is used for fresh review evidence instead of duplicating a same-head request.
