@@ -15,7 +15,7 @@
 
 - [x] T006 Run local preflight.
 - [ ] T007 Confirm all required GitHub checks pass for the final head.
-- [ ] T008 Confirm AI Review completes with no unresolved blocking findings.
+- [x] T008 Confirm AI Review completes with no unresolved blocking findings.
 
 ## Process Memory
 
